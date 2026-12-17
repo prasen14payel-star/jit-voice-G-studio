@@ -1,0 +1,6 @@
+{
+  "name": "JIT Radio Drama & AI Voice Studio",
+  "description": "JIT Computer Training Institute · 44.1kHz Stereo Radio Drama, Background Ambience & 192kbps MP3 Studio for Bengali and Hindi storytelling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
