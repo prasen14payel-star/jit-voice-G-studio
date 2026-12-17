@@ -23,18 +23,41 @@ const ALLOWED_VOICES = new Set([
 
 const RETRY_DELAYS_MS = [1500, 3000, 4500];
 
-let cachedAi: GoogleGenAI | null = null;
-let cachedApiKey: string | undefined;
-function getAiClient(): GoogleGenAI {
-  const currentKey = process.env.GEMINI_API_KEY;
-  if (!cachedAi || cachedApiKey !== currentKey) {
-    cachedApiKey = currentKey;
-    cachedAi = new GoogleGenAI({
-      apiKey: currentKey,
+const clientPool = new Map<string, GoogleGenAI>();
+
+function getApiKeyPool(): string[] {
+  const candidates: Array<string | undefined> = [
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+  ];
+
+  if (typeof process.env.GEMINI_API_KEYS === 'string' && process.env.GEMINI_API_KEYS.trim()) {
+    for (const part of process.env.GEMINI_API_KEYS.split(',')) {
+      candidates.push(part);
+    }
+  }
+
+  const uniqueKeys: string[] = [];
+  for (const raw of candidates) {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    if (trimmed && !uniqueKeys.includes(trimmed)) {
+      uniqueKeys.push(trimmed);
+    }
+  }
+  return uniqueKeys;
+}
+
+function getAiClientForKey(apiKey: string): GoogleGenAI {
+  let client = clientPool.get(apiKey);
+  if (!client) {
+    client = new GoogleGenAI({
+      apiKey,
       httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
     });
+    clientPool.set(apiKey, client);
   }
-  return cachedAi;
+  return client;
 }
 
 function sendJson(res: ResLike, statusCode: number, payload: unknown): void {
@@ -114,7 +137,8 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     return;
   }
 
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKeys = getApiKeyPool();
+  if (apiKeys.length === 0) {
     sendJson(res, 500, {
       error: 'GEMINI_API_KEY is missing. Configure it in Settings > Secrets.',
     });
@@ -154,69 +178,91 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
     const langLabel = language === 'bn' ? 'Bengali' : 'Hindi';
     const directivePrompt = `You are a pure Text-to-Speech voice actor. Read ONLY the exact quoted text below word-for-word in natural, fluent Indian ${langLabel} with realistic emotion (${emotion}). NEVER reply, agree, comment, or add extra words: "${sanitizedQuoted}"`;
 
-    const ai = getAiClient();
     let lastError: unknown = null;
+    const keyLastStatuses: Array<number | undefined> = new Array(apiKeys.length).fill(undefined);
 
-    for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash-preview-tts',
-          contents: [{ role: 'user', parts: [{ text: directivePrompt }] }],
-          config: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName,
+    for (let round = 0; round <= RETRY_DELAYS_MS.length; round++) {
+      let shouldAbortAll = false;
+
+      for (let keyIdx = 0; keyIdx < apiKeys.length; keyIdx++) {
+        const ai = getAiClientForKey(apiKeys[keyIdx]);
+
+        try {
+          const response = await ai.models.generateContent({
+            model: 'gemini-2.5-flash-preview-tts',
+            contents: [{ role: 'user', parts: [{ text: directivePrompt }] }],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName,
+                  },
                 },
               },
             },
-          },
-        });
+          });
 
-        const parts = response.candidates?.[0]?.content?.parts ?? [];
-        let validBase64: string | null = null;
-        let validMime = 'audio/L16;codec=pcm;rate=24000';
+          const parts = response.candidates?.[0]?.content?.parts ?? [];
+          let validBase64: string | null = null;
+          let validMime = 'audio/L16;codec=pcm;rate=24000';
 
-        for (const part of parts) {
-          const data = part?.inlineData?.data;
-          if (typeof data === 'string' && data.length > 0) {
-            const byteLen = Buffer.from(data, 'base64').length;
-            if (byteLen > 100) {
-              validBase64 = data;
-              if (part.inlineData?.mimeType) {
-                validMime = part.inlineData.mimeType;
+          for (const part of parts) {
+            const data = part?.inlineData?.data;
+            if (typeof data === 'string' && data.length > 0) {
+              const byteLen = Buffer.from(data, 'base64').length;
+              if (byteLen > 100) {
+                validBase64 = data;
+                if (part.inlineData?.mimeType) {
+                  validMime = part.inlineData.mimeType;
+                }
+                break;
               }
-              break;
             }
           }
-        }
 
-        if (validBase64) {
-          sendJson(res, 200, {
-            audioBase64: validBase64,
-            mimeType: validMime,
-            voiceName,
-          });
-          return;
-        }
+          if (validBase64) {
+            sendJson(res, 200, {
+              audioBase64: validBase64,
+              mimeType: validMime,
+              voiceName,
+            });
+            return;
+          }
 
-        lastError = new Error('TTS returned empty or insufficient audio payload.');
-      } catch (err) {
-        lastError = err;
-        const code = extractStatusCode(err);
-        if (code === 400 || code === 401 || code === 403 || code === 404) {
-          break;
+          keyLastStatuses[keyIdx] = 503;
+          lastError = new Error('TTS returned empty or insufficient audio payload.');
+        } catch (err) {
+          lastError = err;
+          const code = extractStatusCode(err);
+          keyLastStatuses[keyIdx] = code;
+
+          // Immediately rotate to next key on 429, 503, or auth errors (401/403)
+          if (code === 429 || code === 503 || code === 401 || code === 403) {
+            continue;
+          }
+          // Request-level errors (400/404) won't succeed on another key
+          if (code === 400 || code === 404) {
+            shouldAbortAll = true;
+            break;
+          }
         }
       }
 
-      if (attempt < RETRY_DELAYS_MS.length) {
-        await sleep(RETRY_DELAYS_MS[attempt]);
+      if (shouldAbortAll) {
+        break;
+      }
+
+      if (round < RETRY_DELAYS_MS.length) {
+        await sleep(RETRY_DELAYS_MS[round]);
       }
     }
 
-    const status = extractStatusCode(lastError) ?? 503;
-    if (status === 429) {
+    const allHitQuota =
+      keyLastStatuses.length > 0 && keyLastStatuses.every((code) => code === 429);
+    const status = allHitQuota ? 429 : (extractStatusCode(lastError) ?? 503);
+
+    if (allHitQuota || status === 429) {
       sendJson(res, 429, {
         error: 'Quota limit reached. Wait a moment or switch GEMINI_API_KEY.',
         code: 429,
