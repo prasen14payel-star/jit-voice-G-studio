@@ -1,4 +1,5 @@
 import {
+  CheckCircle2,
   Download,
   FileText,
   Image as ImageIcon,
@@ -387,7 +388,7 @@ export default function App() {
   const generateMissingCards = useCallback(
     async (targetCards: ScriptCard[]): Promise<ScriptCard[]> => {
       const pending = targetCards.filter(
-        (c) => c.text.trim().length > 0 && (!c.audioBuffer || c.status === 'error')
+        (c) => c.text.trim().length > 0 && (c.status !== 'ready' || !c.audioBuffer)
       );
       if (pending.length === 0) return targetCards;
 
@@ -693,6 +694,11 @@ export default function App() {
 
   // Computed Studio Totals
   const readyCount = cards.filter((c) => c.status === 'ready').length;
+  const batchPercent =
+    batchProgress.total > 0
+      ? Math.round((batchProgress.done / batchProgress.total) * 100)
+      : 0;
+  const allReady = cards.length > 0 && readyCount === cards.length && !isBatchGenerating;
   const totalSpeechSec = cards.reduce((acc, c) => acc + (c.duration ?? 0), 0);
   const totalEstimatedDuration =
     totalSpeechSec + Math.max(0, cards.length) * 0.35 + (cards.length > 0 ? 1.35 : 0);
@@ -700,7 +706,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 transition-colors">
       {/* Strict 3-Zone Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0E1420]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-white/[0.08] bg-white/95 dark:bg-[#0B0F17]/90 backdrop-blur-md">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Brand Wordmark (single line, no attached descriptor) */}
           <a
@@ -770,8 +776,8 @@ export default function App() {
 
       <main id="top" className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
         {/* Studio Header Strip & Broadcast Mode Controls */}
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111722] p-5">
-          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
+        <section className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827]/90 dark:backdrop-blur-md p-5">
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
             <div className="space-y-1">
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white text-balance">
                 JIT Radio Drama &amp; AI Voice Studio
@@ -781,20 +787,20 @@ export default function App() {
               </p>
             </div>
 
-            {/* Studio Control Switches */}
-            <div className="flex flex-wrap items-center gap-3">
+            {/* Uniform h-10 Studio Toolbar Row */}
+            <div className="flex flex-wrap items-center gap-2.5">
               {/* Spoken Output Language (Bengali / Hindi ONLY) */}
               <div
                 role="group"
                 aria-label="Spoken Output Language"
-                className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                className="h-10 inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0B0F17]/80 border border-slate-200 dark:border-white/[0.08]"
               >
                 <button
                   type="button"
                   onClick={() => handleLanguageSwitch('bn')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`h-8 px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center ${
                     language === 'bn'
-                      ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-sm'
+                      ? 'bg-white dark:bg-[#111827] text-amber-600 dark:text-amber-400 shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
@@ -803,9 +809,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleLanguageSwitch('hi')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`h-8 px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center ${
                     language === 'hi'
-                      ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-sm'
+                      ? 'bg-white dark:bg-[#111827] text-amber-600 dark:text-amber-400 shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
@@ -817,14 +823,14 @@ export default function App() {
               <div
                 role="group"
                 aria-label="Reading Mode"
-                className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                className="h-10 inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#0B0F17]/80 border border-slate-200 dark:border-white/[0.08]"
               >
                 <button
                   type="button"
                   onClick={() => handleModeSwitch('host')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`h-8 px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center ${
                     mode === 'host'
-                      ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-sm'
+                      ? 'bg-white dark:bg-[#111827] text-amber-600 dark:text-amber-400 shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
@@ -833,9 +839,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleModeSwitch('drama')}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`h-8 px-3 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center ${
                     mode === 'drama'
-                      ? 'bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-sm'
+                      ? 'bg-white dark:bg-[#111827] text-amber-600 dark:text-amber-400 shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
@@ -843,35 +849,33 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Background Ambience Bed Selector */}
-              <div className="flex items-center gap-2">
-                <select
-                  aria-label="Background Ambience Bed"
-                  value={ambienceSelection}
-                  onChange={(e) => setAmbienceSelection(e.target.value as AmbienceId)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
-                >
-                  {AMBIENCE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      Ambience: {opt.label}
-                    </option>
-                  ))}
-                </select>
+              {/* Background Ambience Bed Selector + Test Bed */}
+              <select
+                aria-label="Background Ambience Bed"
+                value={ambienceSelection}
+                onChange={(e) => setAmbienceSelection(e.target.value as AmbienceId)}
+                className="h-10 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-[#0B0F17]/80 px-3 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
+              >
+                {AMBIENCE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    Ambience: {opt.label}
+                  </option>
+                ))}
+              </select>
 
-                <button
-                  type="button"
-                  onClick={() => void handleToggleAmbiencePreview()}
-                  title="Audition continuous background ambience"
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
-                    isAmbiencePreviewing
-                      ? 'bg-amber-600 border-amber-600 text-white'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-amber-500/60'
-                  }`}
-                >
-                  <Music className="w-3.5 h-3.5" />
-                  <span>{isAmbiencePreviewing ? 'Stop Bed' : 'Test Bed'}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => void handleToggleAmbiencePreview()}
+                title="Audition continuous background ambience"
+                className={`h-10 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 ${
+                  isAmbiencePreviewing
+                    ? 'bg-amber-500 border-amber-500 text-slate-950 font-semibold'
+                    : 'border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B0F17]/80 text-slate-700 dark:text-slate-200 hover:border-amber-500/60'
+                }`}
+              >
+                <Music className="w-3.5 h-3.5" />
+                <span>{isAmbiencePreviewing ? 'Stop Bed' : 'Test Bed'}</span>
+              </button>
             </div>
           </div>
         </section>
@@ -882,7 +886,7 @@ export default function App() {
           <div className="lg:col-span-5 space-y-6">
             <section
               id="script-input"
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111722] p-5"
+              className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827]/90 dark:backdrop-blur-md p-5"
             >
               {/* Input Source Tabs */}
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -1074,13 +1078,21 @@ export default function App() {
             {/* Master Broadcast Transport & 192kbps Stereo MP3 Export */}
             <section
               id="master-mix"
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111722] p-5 space-y-4"
+              className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827]/90 dark:backdrop-blur-md p-5 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Master Broadcast Console
-                  </h2>
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Master Broadcast Console
+                    </h2>
+                    {allReady && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>100% Ready</span>
+                      </span>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono-tabular">
                     <span>{readyCount} / {cards.length} voices ready</span>
                     <span aria-hidden="true">·</span>
@@ -1095,14 +1107,23 @@ export default function App() {
                     type="button"
                     onClick={() => void generateMissingCards(cards)}
                     disabled={isBatchGenerating || cards.length === 0}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+                      allReady
+                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : 'border-slate-200 dark:border-white/[0.1] text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/[0.06]'
+                    } disabled:opacity-60`}
                   >
                     {isBatchGenerating ? (
                       <>
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-500" />
-                        <span>
-                          Generating ({batchProgress.done}/{batchProgress.total})
+                        <span className="font-mono-tabular">
+                          Generating {batchProgress.done} / {batchProgress.total} · {batchPercent}%
                         </span>
+                      </>
+                    ) : allReady ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>100% Ready</span>
                       </>
                     ) : (
                       <>
@@ -1126,7 +1147,7 @@ export default function App() {
                       type="button"
                       onClick={() => void handlePlayAll()}
                       disabled={cards.length === 0 || isBatchGenerating}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       <span>Play All</span>
@@ -1134,6 +1155,27 @@ export default function App() {
                   )}
                 </div>
               </div>
+
+              {/* Live Batch Voice Generation Percentage Progress Bar */}
+              {isBatchGenerating && (
+                <div className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-medium text-amber-700 dark:text-amber-300">
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>
+                        Generating {batchProgress.done} / {batchProgress.total} lines · {batchPercent}%
+                      </span>
+                    </span>
+                    <span className="font-mono-tabular font-semibold">{batchPercent}%</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800/90 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-300 ease-out"
+                      style={{ width: `${Math.max(4, batchPercent)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Live Analyser Waveform */}
               <AudioVisualizer
@@ -1200,7 +1242,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={addEmptyCard}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111722] text-slate-700 dark:text-slate-200 hover:border-amber-500/60 transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827]/90 text-slate-700 dark:text-slate-200 hover:border-amber-500/60 transition-colors whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Dialogue Line
@@ -1208,14 +1250,14 @@ export default function App() {
               </div>
 
               {cards.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-[#111722] p-10 text-center space-y-3">
+                <div className="rounded-xl border border-dashed border-slate-300 dark:border-white/[0.12] bg-white dark:bg-[#111827]/90 p-10 text-center space-y-3">
                   <p className="text-sm text-slate-600 dark:text-slate-400">
                     No script lines parsed yet. Paste a Bengali or Hindi story or load a sample script.
                   </p>
                   <button
                     type="button"
                     onClick={handleLoadSample}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-400 transition-colors"
                   >
                     Load Sample Story
                   </button>

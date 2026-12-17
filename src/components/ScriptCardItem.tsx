@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  CheckCircle2,
   Loader2,
   Play,
   RefreshCw,
@@ -35,6 +36,18 @@ interface ScriptCardItemProps {
   onStopPlayback: () => void;
   onPreviewSfx: (sfxId: SfxId) => Promise<void>;
 }
+
+const ROLE_ACCENT_BORDER: Record<CharacterRole, string> = {
+  Host: 'border-l-[3px] border-l-amber-500',
+  Narrator: 'border-l-[3px] border-l-amber-500',
+  Male: 'border-l-[3px] border-l-sky-500',
+  'Male 2': 'border-l-[3px] border-l-cyan-500',
+  Female: 'border-l-[3px] border-l-rose-500',
+  Child: 'border-l-[3px] border-l-emerald-500',
+  'Old Man': 'border-l-[3px] border-l-indigo-400',
+  'Old Woman': 'border-l-[3px] border-l-purple-400',
+  Villain: 'border-l-[3px] border-l-red-500',
+};
 
 export function ScriptCardItem({
   card,
@@ -102,26 +115,19 @@ export function ScriptCardItem({
     }
   };
 
-  const statusLabel =
-    card.status === 'generating'
-      ? 'Synthesizing voice...'
-      : card.status === 'ready'
-      ? `${card.duration ? card.duration.toFixed(1) : '0.0'}s Ready`
-      : card.status === 'error'
-      ? 'Generation Failed'
-      : 'Pending Synthesis';
+  const roleAccent = ROLE_ACCENT_BORDER[card.role] ?? 'border-l-[3px] border-l-amber-500';
 
   return (
     <article
-      className={`rounded-xl border p-4 transition-colors ${
+      className={`rounded-xl border p-4 transition-colors ${roleAccent} ${
         isCurrentlyPlaying
-          ? 'border-amber-500 bg-amber-500/[0.04] dark:bg-amber-500/[0.07] ring-1 ring-amber-500/50'
+          ? 'border-amber-500 bg-amber-500/[0.06] dark:bg-amber-500/[0.09] ring-1 ring-amber-500/50'
           : card.status === 'error'
-          ? 'border-red-400/70 dark:border-red-500/50 bg-white dark:bg-[#111722]'
-          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111722]'
+          ? 'border-red-400/70 dark:border-red-500/50 bg-white dark:bg-[#111827]/90 dark:backdrop-blur-md'
+          : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827]/90 dark:backdrop-blur-md'
       }`}
     >
-      {/* Top Line: Quiet unboxed metadata + Transport actions */}
+      {/* Top Line: Quiet metadata + live status indicator + Transport actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 min-w-0">
           <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-200">
@@ -139,19 +145,26 @@ export function ScriptCardItem({
           <span aria-hidden="true">·</span>
           <span className="font-mono-tabular">{card.voiceName}</span>
           <span aria-hidden="true">·</span>
-          <span
-            className={`font-mono-tabular ${
-              card.status === 'ready'
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : card.status === 'error'
-                ? 'text-red-600 dark:text-red-400'
-                : card.status === 'generating'
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-slate-500 dark:text-slate-400'
-            }`}
-          >
-            {statusLabel}
-          </span>
+
+          {card.status === 'generating' ? (
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 font-medium animate-pulse">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              <span>Generating...</span>
+            </span>
+          ) : card.status === 'ready' ? (
+            <span className="inline-flex items-center gap-1 font-mono-tabular text-emerald-600 dark:text-emerald-400 font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{card.duration ? `${card.duration.toFixed(1)}s` : '0.0s'} Ready</span>
+            </span>
+          ) : card.status === 'error' ? (
+            <span className="font-mono-tabular text-red-600 dark:text-red-400 font-medium">
+              Generation Failed
+            </span>
+          ) : (
+            <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
+              Pending
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -169,7 +182,7 @@ export function ScriptCardItem({
               type="button"
               onClick={() => void onPlayHere(card.id)}
               disabled={card.status === 'generating' || !card.text.trim()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500 text-slate-950 hover:bg-amber-400 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 font-semibold"
             >
               {card.status === 'generating' ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -185,7 +198,7 @@ export function ScriptCardItem({
             onClick={() => void onGenerateOne(card.id)}
             disabled={card.status === 'generating' || !card.text.trim()}
             title="Regenerate line audio"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
           >
             <RefreshCw
               className={`w-3 h-3 ${card.status === 'generating' ? 'animate-spin' : ''}`}
@@ -234,7 +247,7 @@ export function ScriptCardItem({
             ? 'বাংলা সংলাপ লিখুন...'
             : 'हिंदी संवाद लिखें...'
         }
-        className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 px-3 py-2 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500 resize-y"
+        className="w-full rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-[#0B0F17]/70 px-3 py-2 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500 resize-y"
       />
 
       {/* Voice Persona & Emotion Selectors */}
@@ -247,7 +260,7 @@ export function ScriptCardItem({
             value={card.role}
             disabled={mode === 'host'}
             onChange={(e) => handleRoleChange(e.target.value as CharacterRole)}
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500 disabled:opacity-65"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B0F17]/80 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500 disabled:opacity-65"
           >
             {VOICE_PERSONAS.map((p) => (
               <option key={p.role} value={p.role}>
@@ -264,7 +277,7 @@ export function ScriptCardItem({
           <select
             value={card.voiceName}
             onChange={(e) => handleVoiceChange(e.target.value as VoiceName)}
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B0F17]/80 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
           >
             {ALL_VOICES.map((v) => (
               <option key={v.voice} value={v.voice}>
@@ -281,7 +294,7 @@ export function ScriptCardItem({
           <select
             value={card.emotion}
             onChange={(e) => handleEmotionChange(e.target.value as EmotionType)}
-            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
+            className="w-full rounded-lg border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B0F17]/80 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
           >
             {EMOTION_OPTIONS.map((emo) => (
               <option key={emo} value={emo}>
@@ -293,7 +306,7 @@ export function ScriptCardItem({
       </div>
 
       {/* Clickable Action Cue Chips */}
-      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Action Cues (Foley SFX attached to this line)
@@ -319,7 +332,7 @@ export function ScriptCardItem({
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-amber-500/15 border-amber-500 text-amber-700 dark:text-amber-300'
-                    : 'bg-slate-50 dark:bg-slate-900/50 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+                    : 'bg-slate-50 dark:bg-[#0B0F17]/60 border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-white/20'
                 }`}
               >
                 {active && <Volume2 className="w-3 h-3 text-amber-500" />}

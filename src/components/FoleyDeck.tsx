@@ -21,7 +21,7 @@ export function FoleyDeck({ language, onTestSfx }: FoleyDeckProps) {
   return (
     <section
       id="foley-deck"
-      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111722] p-5"
+      className="rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111827]/90 dark:backdrop-blur-md p-5"
     >
       <div className="flex items-center justify-between gap-4 mb-3">
         <div>
@@ -49,7 +49,7 @@ export function FoleyDeck({ language, onTestSfx }: FoleyDeckProps) {
               className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
                 isFlashing
                   ? 'bg-amber-500/15 border-amber-500 text-amber-700 dark:text-amber-300'
-                  : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-amber-500/50 hover:bg-amber-500/5'
+                  : 'bg-slate-50 dark:bg-[#0B0F17]/60 border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 hover:border-amber-500/60 hover:bg-amber-500/5'
               }`}
             >
               <div className="min-w-0">
